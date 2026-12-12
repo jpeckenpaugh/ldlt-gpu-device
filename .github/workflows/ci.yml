@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+
+# ldlt-gpu-protocol and ldlt-gles must be published before CI can resolve
+# them. Until then, use the local-registry workflow documented in README.md.
+jobs:
+  rust:
+    name: fmt, clippy, tests, docs, wasm
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+          targets: wasm32-unknown-unknown
+      - uses: Swatinem/rust-cache@v2
+      - name: Format
+        run: cargo fmt --check
+      - name: Clippy
+        run: cargo clippy --all-targets -- -D warnings
+      - name: Test
+        run: cargo test
+      - name: Test (release)
+        run: cargo test --release
+      - name: Documentation
+        env:
+          RUSTDOCFLAGS: -D warnings
+        run: cargo doc --no-deps
+      - name: wasm build
+        run: cargo build --target wasm32-unknown-unknown
+
+  # These jobs assume ldlt-gpu-protocol 0.1.0 and ldlt-gles 0.1.0 are on
+  # crates.io. They are not published yet; see the README's pre-publication
+  # section for the local-registry workflow used to verify packaging first.
+  package:
+    name: package and publish dry-run
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Package
+        run: cargo package
+      - name: Publish dry-run
+        run: cargo publish --dry-run
