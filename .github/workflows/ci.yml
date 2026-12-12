@@ -11,14 +11,29 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
 
-# ldlt-gpu-protocol and ldlt-gles must be published before CI can resolve
-# them. Until then, use the local-registry workflow documented in README.md.
+# Pre-publication: the dependency crates are not on crates.io yet. Check out
+# the sibling public repos and expose them at the paths used by the temporary
+# [patch.crates-io] entries in Cargo.toml.
 jobs:
   rust:
     name: fmt, clippy, tests, docs, wasm
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
+      - name: Check out ldlt-gpu-protocol
+        uses: actions/checkout@v5
+        with:
+          repository: jpeckenpaugh/ldlt-gpu-protocol
+          path: _deps/ldlt-gpu-protocol
+      - name: Check out ldlt-gles
+        uses: actions/checkout@v5
+        with:
+          repository: jpeckenpaugh/ldlt-gles
+          path: _deps/ldlt-gles
+      - name: Link sibling crate paths
+        run: |
+          ln -sfn "$GITHUB_WORKSPACE/_deps/ldlt-gpu-protocol" ../ldlt-gpu-protocol
+          ln -sfn "$GITHUB_WORKSPACE/_deps/ldlt-gles" ../ldlt-gles
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: rustfmt, clippy
@@ -39,16 +54,6 @@ jobs:
       - name: wasm build
         run: cargo build --target wasm32-unknown-unknown
 
-  # These jobs assume ldlt-gpu-protocol 0.1.0 and ldlt-gles 0.1.0 are on
-  # crates.io. They are not published yet; see the README's pre-publication
-  # section for the local-registry workflow used to verify packaging first.
-  package:
-    name: package and publish dry-run
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v5
-      - uses: dtolnay/rust-toolchain@stable
-      - name: Package
-        run: cargo package
-      - name: Publish dry-run
-        run: cargo publish --dry-run
+  # Packaging is intentionally not a hosted CI gate yet. The two dependency
+  # crates are not public; use the local-registry workflow in README.md for
+  # `cargo package` / `cargo publish --dry-run` until they are published.
